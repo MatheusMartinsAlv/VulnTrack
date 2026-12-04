@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+vulntrack.db
+*.sqlite3
+.env
+.env.*
+!.env.example
