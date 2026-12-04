@@ -134,8 +134,15 @@ class Database:
 
     def upsert_cves(self, system_id: int, cpe_name: str, entries: Iterable[dict]) -> int:
         timestamp = now_iso()
+        entries = list(entries)
+        current_ids = {entry["cve_id"] for entry in entries}
         total = 0
         with self.connect() as con:
+            if current_ids:
+                placeholders = ",".join("?" for _ in current_ids)
+                con.execute(f"DELETE FROM cves WHERE system_id = ? AND cve_id NOT IN ({placeholders})", (system_id, *current_ids))
+            else:
+                con.execute("DELETE FROM cves WHERE system_id = ?", (system_id,))
             for entry in entries:
                 con.execute(
                     """INSERT INTO cves
@@ -217,7 +224,7 @@ class Database:
     def history(self):
         with self.connect() as con:
             return con.execute(
-                """SELECT h.*, c.cve_id AS cve_identifier, c.cvss, s.name AS system_name, s.software, s.version
+                """SELECT h.*, c.cve_id AS cve_identifier, c.cvss, s.id AS system_id, s.name AS system_name, s.software, s.version
                 FROM history h JOIN cves c ON c.id = h.cve_id JOIN systems s ON s.id = c.system_id
                 ORDER BY h.changed_at DESC"""
             ).fetchall()
@@ -289,6 +296,12 @@ class SupabaseDatabase:
 
     def upsert_cves(self, system_id: int, cpe_name: str, entries: Iterable[dict]) -> int:
         timestamp = now_iso()
+        entries = list(entries)
+        incoming_ids = {entry["cve_id"] for entry in entries}
+        stored = self._data(self.client.table("cves").select("id,cve_id").eq("system_id", system_id).execute())
+        for stored_cve in stored:
+            if stored_cve["cve_id"] not in incoming_ids:
+                self.client.table("cves").delete().eq("id", stored_cve["id"]).execute()
         total = 0
         for entry in entries:
             existing = self._data(
@@ -357,12 +370,12 @@ class SupabaseDatabase:
                 "total_systems": len(systems), "sla": (sum(day <= 7 for day in critical_days) / len(critical_days) * 100) if critical_days else None}
 
     def history(self):
-        rows = self._data(self.client.table("history").select("*, cves(cve_id,cvss,systems(name,software,version))").order("changed_at", desc=True).execute())
+        rows = self._data(self.client.table("history").select("*, cves(cve_id,cvss,systems(id,name,software,version))").order("changed_at", desc=True).execute())
         result: list[dict] = []
         for row in rows:
             cve = row.pop("cves", None) or {}
             system = cve.pop("systems", None) or {}
-            row.update({"cve_identifier": cve.get("cve_id", ""), "cvss": cve.get("cvss"),
+            row.update({"cve_identifier": cve.get("cve_id", ""), "cvss": cve.get("cvss"), "system_id": system.get("id"),
                         "system_name": system.get("name", "Sistema removido"), "software": system.get("software", ""),
                         "version": system.get("version", "")})
             result.append(row)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import hmac
+import io
 from datetime import datetime
 from pathlib import Path
 
@@ -112,6 +113,55 @@ def fmt_date(value: str | None) -> str:
     return datetime.fromisoformat(value).astimezone().strftime("%d/%m/%Y %H:%M")
 
 
+def filtered_history(db: Database | SupabaseDatabase, system_id: int | None, start_date, end_date) -> list[dict]:
+    rows = db.history()
+    results = []
+    for row in rows:
+        changed = datetime.fromisoformat(row["changed_at"]).astimezone().date()
+        if system_id is not None and row.get("system_id") != system_id:
+            continue
+        if start_date <= changed <= end_date:
+            results.append(row)
+    return results
+
+
+def history_pdf(rows: list[dict]) -> bytes:
+    """Relatório construído exclusivamente com o histórico persistido."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import cm
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    from reportlab.pdfgen import canvas
+    out = io.BytesIO()
+    pdf = canvas.Canvas(out, pagesize=A4)
+    width, height = A4
+    y = height - 2 * cm
+    pdf.setTitle("VulnTrack - Histórico de correções")
+    pdf.setFont("Helvetica-Bold", 16)
+    pdf.drawString(2 * cm, y, "VulnTrack — Histórico de correções")
+    y -= .8 * cm
+    pdf.setFont("Helvetica", 8)
+    for row in rows:
+        text = f"{fmt_date(row['changed_at'])} | {row['cve_identifier']} | {row['system_name']} | {STATUS_LABELS[row['previous_status']]} → {STATUS_LABELS[row['new_status']]} | {row['responsible']}"
+        line = ""
+        for word in text.split():
+            candidate = f"{line} {word}".strip()
+            if stringWidth(candidate, "Helvetica", 8) > width - 4 * cm:
+                pdf.drawString(2 * cm, y, line)
+                y -= .42 * cm
+                line = word
+            else:
+                line = candidate
+        if line:
+            pdf.drawString(2 * cm, y, line)
+            y -= .42 * cm
+        if y < 2 * cm:
+            pdf.showPage()
+            pdf.setFont("Helvetica", 8)
+            y = height - 2 * cm
+    pdf.save()
+    return out.getvalue()
+
+
 def render_dashboard(db: Database) -> None:
     st.title("Visão geral da exposição")
     metrics = db.metrics()
@@ -216,15 +266,53 @@ def render_inventory(db: Database) -> None:
                 st.rerun()
 
 
-def render_reports(db: Database) -> None:
+def render_cves(db: Database | SupabaseDatabase) -> None:
+    st.title("CVEs confirmadas")
+    st.caption("Dados reais retornados pela NVD para o CPE oficial e a versão exata registrados no inventário.")
+    systems = db.systems()
+    c1, c2, c3 = st.columns(3)
+    severity = c1.selectbox("Severidade", SEVERITIES, key="cves_severity")
+    status_label = c2.selectbox("Status", ["Todos", *STATUS_LABELS.values()], key="cves_status")
+    choices = {"Todos os sistemas": None, **{row["name"]: row["id"] for row in systems}}
+    selected_system = c3.selectbox("Sistema", list(choices), key="cves_system")
+    reverse_status = {value: key for key, value in STATUS_LABELS.items()}
+    rows = db.cves(severity, reverse_status.get(status_label, "Todos"), choices[selected_system])
+    if not rows:
+        st.info("Nenhuma CVE confirmada atende aos filtros.")
+        return
+    st.dataframe([{
+        "CVE": row["cve_id"], "CVSS": row["cvss"], "Severidade": row["severity"],
+        "Sistema": row["system_name"], "Software": f"{row['software']} {row['version']}",
+        "Status": STATUS_LABELS[row["status"]], "NVD": row["nvd_url"],
+    } for row in rows], use_container_width=True, hide_index=True,
+        column_config={"NVD": st.column_config.LinkColumn("NVD")})
+
+
+def render_reports(db: Database | SupabaseDatabase) -> None:
     st.title("Relatórios e auditoria")
-    st.caption("O histórico registra cada mudança de status. A exportação contém somente os dados já persistidos localmente.")
-    history = db.history()
+    st.caption("O histórico registra cada mudança de status. As exportações usam somente registros persistidos no projeto.")
+    systems = db.systems()
+    today = datetime.now().astimezone().date()
+    left, right = st.columns(2)
+    options = {"Todos os sistemas": None, **{row["name"]: row["id"] for row in systems}}
+    selected = left.selectbox("Sistema", list(options), key="report_system")
+    period = right.date_input("Período", value=(today.replace(month=1, day=1), today), key="report_period")
+    start_date, end_date = period if isinstance(period, tuple) and len(period) == 2 else (today, today)
+    history = filtered_history(db, options[selected], start_date, end_date)
+    fixed, progressing, open_count = (sum(row["new_status"] == status for row in history) for status in ("corrigida", "em_correcao", "aberta"))
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Corrigidas", fixed)
+    m2.metric("Em correção", progressing)
+    m3.metric("Em aberto", open_count)
+    csv_rows = ["Data;CVE;Sistema;Status anterior;Novo status;Responsável"] + [
+        ";".join((fmt_date(row["changed_at"]), row["cve_identifier"], row["system_name"], row["previous_status"], row["new_status"], row["responsible"])) for row in history
+    ]
     st.download_button(
-        "Exportar histórico em CSV", data=db.history_csv(),
+        "Exportar histórico em CSV", data=("\ufeff" + "\n".join(csv_rows)).encode("utf-8"),
         file_name=f"vulntrack-historico-{datetime.now().date().isoformat()}.csv", mime="text/csv", type="primary",
         disabled=not history,
     )
+    st.download_button("Exportar relatório em PDF", data=history_pdf(history), file_name=f"vulntrack-relatorio-{today.isoformat()}.pdf", mime="application/pdf", disabled=not history)
     if not history:
         st.info("Não há alterações de status para exportar.")
         return
@@ -254,7 +342,7 @@ def main() -> None:
     with st.sidebar:
         st.title("VulnTrack2")
         st.caption("Gestão de vulnerabilidades")
-        page = st.radio("Navegação", ["Painel", "Sistemas", "Relatórios", "Sobre os dados"], label_visibility="collapsed")
+        page = st.radio("Navegação", ["Painel", "Sistemas", "CVEs", "Relatórios", "Sobre os dados"], label_visibility="collapsed")
         st.divider()
         st.caption("Dados de vulnerabilidades: NVD / NIST")
         st.caption("Persistência: Supabase quando configurado")
@@ -262,6 +350,8 @@ def main() -> None:
         render_dashboard(db)
     elif page == "Sistemas":
         render_inventory(db)
+    elif page == "CVEs":
+        render_cves(db)
     elif page == "Relatórios":
         render_reports(db)
     else:
