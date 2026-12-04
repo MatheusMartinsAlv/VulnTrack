@@ -48,3 +48,9 @@ create index if not exists history_cve_id_idx on public.history(cve_id);
 alter table public.systems enable row level security;
 alter table public.cves enable row level security;
 alter table public.history enable row level security;
+
+-- Necessário quando forem usadas as novas chaves secretas sb_secret_* da
+-- Data API. A chave permanece apenas no Render; não há política pública.
+grant usage on schema public to service_role;
+grant all privileges on table public.systems, public.cves, public.history to service_role;
+grant usage, select on all sequences in schema public to service_role;
