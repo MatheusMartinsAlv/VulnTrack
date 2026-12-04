@@ -1,0 +1,79 @@
+.search-card form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.search-card form label select,
+.search-card form label input {
+  width: 100%;
+  min-width: 0;
+}
+
+.search-card form > button {
+  grid-column: 1 / -1;
+}
+
+.search-card form label {
+  gap: 8px;
+}
+
+.version-help {
+  color: #7b899a;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.cpe-chooser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, .9fr);
+  align-items: end;
+  gap: 24px;
+  padding: 22px;
+  margin: 16px 0;
+  border: 1px solid #dbe6f5;
+  border-radius: 10px;
+  background: #f7faff;
+}
+
+.cpe-chooser h2 {
+  font-size: 17px;
+}
+
+.cpe-chooser p:not(.eyebrow) {
+  margin: 8px 0 0;
+  color: #697b91;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.cpe-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.cpe-controls select {
+  width: 100%;
+  min-width: 0;
+}
+
+.cpe-confirmation {
+  margin: 8px 0 0;
+  color: #718096;
+  font: 10px/1.5 'DM Mono', monospace;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .search-card form {
+    grid-template-columns: 1fr;
+  }
+
+  .search-card form > button {
+    grid-column: 1;
+  }
+
+  .cpe-chooser {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+}

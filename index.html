@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="VulnTrack - gestão e priorização de vulnerabilidades." />
+    <title>VulnTrack | Gestão de Vulnerabilidades</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./dialog.css" />
+    <link rel="stylesheet" href="./cpe.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#painel" aria-label="VulnTrack, ir para o painel"><span class="brand-mark">V</span><span>Vuln<span>Track</span></span></a>
+        <nav aria-label="Navegação principal">
+          <a class="nav-link active" href="#painel" data-view="painel"><span>▦</span>Painel</a>
+          <a class="nav-link" href="#sistemas" data-view="sistemas"><span>◫</span>Sistemas</a>
+          <a class="nav-link" href="#cves" data-view="cves"><span>◇</span>CVEs</a>
+          <a class="nav-link" href="#relatorios" data-view="relatorios"><span>▤</span>Relatórios</a>
+        </nav>
+        <div class="sidebar-note"><span class="pulse"></span> Dados públicos NVD<br /><small>Inventário salvo neste navegador</small></div>
+      </aside>
+
+      <main>
+        <header class="topbar">
+          <div><p class="eyebrow">CENTRO DE CONTROLE</p><h1 id="view-title">Visão geral da exposição</h1></div>
+          <button class="button primary" id="add-system-button">+ Cadastrar sistema</button>
+        </header>
+        <div class="notice app-notice hidden" id="app-notice" role="status"></div>
+
+        <section id="painel" class="view active" aria-labelledby="view-title">
+          <div class="metrics" id="metrics"></div>
+          <section class="panel">
+            <div class="panel-header"><div><p class="eyebrow">FILA DE REMEDIAÇÃO</p><h2>Vulnerabilidades priorizadas</h2></div><span class="source-label">Ordenado por CVSS</span></div>
+            <div class="filters" aria-label="Filtros de vulnerabilidades">
+              <label>Severidade <select id="severity-filter"><option value="all">Todas</option><option value="critical">Crítica</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></select></label>
+              <label>Sistema <select id="system-filter"><option value="all">Todos os sistemas</option></select></label>
+              <button class="button ghost" id="clear-filters">Limpar filtros</button>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>CVE</th><th>Sistema afetado</th><th>CVSS</th><th>Severidade</th><th>Status</th><th>Fonte</th></tr></thead><tbody id="cve-table"></tbody></table></div>
+            <div class="empty-state hidden" id="empty-cves"><strong>Nenhuma CVE confirmada no inventário.</strong><span>Ao cadastrar um sistema, o VulnTrack consulta a NVD pela versão informada e vincula os resultados automaticamente.</span></div>
+          </section>
+        </section>
+
+        <section id="relatorios" class="view" aria-labelledby="reports-title">
+          <div class="section-heading"><div><p class="eyebrow">AUDITORIA E RASTREABILIDADE</p><h2 id="reports-title">Histórico de correções</h2><p>Consulte as mudanças de status registradas e exporte o histórico em CSV.</p></div><button class="button primary" id="export-csv">Exportar CSV ↓</button></div>
+          <section class="panel report-panel"><div class="table-wrap"><table><thead><tr><th>Data</th><th>CVE</th><th>Sistema</th><th>Alteração</th><th>Responsável</th></tr></thead><tbody id="history-table"></tbody></table></div><div class="empty-state hidden" id="empty-history"><strong>Nenhuma alteração registrada.</strong><span>Atualizações de status aparecerão aqui.</span></div></section>
+        </section>
+
+        <section id="sistemas" class="view" aria-labelledby="systems-title">
+          <div class="section-heading"><div><p class="eyebrow">INVENTÁRIO CENTRALIZADO</p><h2 id="systems-title">Sistemas monitorados</h2><p>Ao cadastrar, a NVD é consultada automaticamente e as CVEs da versão confirmada entram no painel.</p></div><button class="button primary" id="add-system-button-secondary">+ Novo sistema</button></div>
+          <div class="system-grid" id="systems-grid"></div>
+          <div class="empty-state hidden" id="empty-systems"><strong>Seu inventário está vazio.</strong><span>Cadastre o primeiro sistema para começar.</span></div>
+        </section>
+
+        <section id="cves" class="view" aria-labelledby="cves-title">
+          <div class="section-heading"><div><p class="eyebrow">CONSULTA POR VERSÃO EXATA</p><h2 id="cves-title">Consultar base NVD</h2><p>A consulta verifica o produto e a versão no catálogo CPE da NVD antes de listar vulnerabilidades.</p></div></div>
+          <section class="search-card">
+            <form id="nvd-form">
+              <label for="nvd-system">Sistema<select id="nvd-system" required></select></label>
+              <label for="nvd-query">Software / componente<input id="nvd-query" required placeholder="Ex.: Apache Log4j" autocomplete="off" readonly /></label>
+              <label for="nvd-version">Versão instalada<input id="nvd-version" required placeholder="Ex.: 2.14.1" autocomplete="off" readonly /><small class="version-help">Estes dados vêm do inventário. Para alterá-los, atualize o cadastro do sistema.</small></label>
+              <button class="button primary" type="submit">Consultar NVD <span aria-hidden="true">↗</span></button>
+            </form>
+            <p class="api-note">Use a versão instalada no ativo. A busca só adiciona CVEs cuja configuração CPE corresponde ao produto e à versão informados.</p>
+          </section>
+          <div class="loading hidden" id="loading"><span class="spinner"></span> Consultando CVEs públicas...</div>
+          <div class="notice hidden" id="notice" role="status"></div>
+          <section class="cpe-chooser hidden" id="cpe-chooser"><div><p class="eyebrow">IDENTIFICAÇÃO DO PRODUTO</p><h2>Escolha a correspondência CPE</h2><p>A NVD encontrou mais de uma variante deste produto na versão informada.</p></div><div class="cpe-controls"><select id="cpe-match-select" aria-label="Correspondência CPE"></select><button class="button primary" id="confirm-cpe">Buscar CVEs desta variante</button></div></section>
+          <section class="results-panel hidden" id="nvd-results"><div class="panel-header"><div><p class="eyebrow">CVEs APLICÁVEIS SEGUNDO A NVD</p><h2 id="result-count">CVEs encontradas</h2><p class="cpe-confirmation" id="cpe-confirmation"></p><p class="api-note">Os resultados já foram vinculados ao sistema e ao painel.</p></div></div><div class="result-list" id="result-list"></div></section>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="system-dialog" aria-labelledby="dialog-title">
+      <form method="dialog" id="system-form">
+        <div class="dialog-header"><div><p class="eyebrow">NOVO REGISTRO</p><h2 id="dialog-title">Cadastrar sistema</h2></div><button class="icon-button" id="close-system-dialog" type="button" aria-label="Fechar">×</button></div>
+        <label>Nome do sistema<input name="name" required placeholder="Ex.: API de Pagamentos" /></label>
+        <label>Software / componente<input name="software" required placeholder="Ex.: Apache Log4j" /></label>
+        <label>Versão<input name="version" required placeholder="Ex.: 2.14.1" /></label>
+        <label>Criticidade do negócio<select name="criticality"><option>Crítica</option><option selected>Alta</option><option>Média</option><option>Baixa</option></select></label>
+        <label>Responsável<input name="owner" required placeholder="Ex.: Time de Backend" /></label>
+        <div class="dialog-actions"><button class="button ghost" id="cancel-system-dialog" type="button">Cancelar</button><button class="button primary" type="submit">Salvar sistema</button></div>
+      </form>
+    </dialog>
+    <script src="./app.js"></script>
+  </body>
+</html>

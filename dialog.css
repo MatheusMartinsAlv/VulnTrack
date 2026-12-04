@@ -1,0 +1,131 @@
+dialog#system-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 28px 80px #102a4550;
+}
+
+dialog#system-dialog::backdrop {
+  background: rgb(13 30 49 / 58%);
+  backdrop-filter: blur(3px);
+}
+
+#system-dialog form#system-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 17px 16px;
+  padding: 30px;
+}
+
+#system-dialog .dialog-header {
+  grid-column: 1 / -1;
+  position: relative;
+  display: block;
+  padding-right: 46px;
+  padding-bottom: 5px;
+  margin: 0;
+}
+
+#system-dialog .dialog-header h2 {
+  font-size: 23px;
+  line-height: 1.25;
+}
+
+#system-dialog .dialog-header .eyebrow {
+  color: #2868dc;
+  margin-bottom: 9px;
+}
+
+#system-dialog .icon-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e5eaf0;
+  background: #f7f9fc;
+  font-size: 22px;
+}
+
+#system-dialog label {
+  min-width: 0;
+  gap: 8px;
+  color: #40516a;
+  font-size: 12px;
+}
+
+#system-dialog label:nth-of-type(1),
+#system-dialog label:nth-of-type(2),
+#system-dialog label:nth-of-type(5) {
+  grid-column: 1 / -1;
+}
+
+#system-dialog input,
+#system-dialog select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid #d9e1eb;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #1b2d43;
+  font: 500 13px Manrope, Arial, sans-serif;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+#system-dialog input::placeholder {
+  color: #9aa7b7;
+}
+
+#system-dialog input:focus,
+#system-dialog select:focus {
+  border-color: #4380fa;
+  box-shadow: 0 0 0 3px rgb(36 107 254 / 13%);
+}
+
+#system-dialog .dialog-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 7px;
+  margin: 0;
+  border-top: 1px solid #edf0f4;
+}
+
+#system-dialog .dialog-actions .button {
+  min-height: 42px;
+  padding: 0 17px;
+  border-radius: 8px;
+}
+
+#system-dialog .dialog-actions .ghost {
+  background: #f2f5f8;
+  color: #53647a;
+}
+
+@media (max-width: 560px) {
+  #system-dialog form#system-form {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    padding: 23px 20px;
+  }
+
+  #system-dialog label,
+  #system-dialog label:nth-of-type(1),
+  #system-dialog label:nth-of-type(2),
+  #system-dialog label:nth-of-type(5),
+  #system-dialog .dialog-header,
+  #system-dialog .dialog-actions {
+    grid-column: 1;
+  }
+}
